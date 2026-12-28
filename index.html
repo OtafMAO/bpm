@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#5b2145">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Batimentos">
+<title>Contador de batimentos</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#5b2145,#2b0d20);--ink:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-z=calmo]{--bg:light-dark(#1259b0,#072a57)}
+:root[data-z=ok]{--bg:light-dark(#0b7043,#04341f)}
+:root[data-z=rapido]{--bg:light-dark(#b84a06,#572103)}
+:root[data-z=alerta]{--bg:light-dark(#bd1029,#560612)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Avenir Next",Nunito,system-ui,sans-serif;transition:background-color .6s}
+#app{min-height:100dvh;max-width:560px;margin:auto;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;padding:calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));text-align:center;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+h1{margin:0 0 2px;font-size:22px;line-height:1.1}
+p{margin:0}
+#h{position:relative;width:min(70vw,31vh,340px);min-width:170px;aspect-ratio:1}
+#h svg{width:100%;height:100%;display:block;fill:#fff}
+#r{position:absolute;inset:0 0 10%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--bg);transition:color .6s}
+#n{font-size:clamp(60px,21vmin,104px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#r span{font-weight:700;font-size:18px}
+#zn{font-size:26px;font-weight:800;line-height:1.1}
+#m{min-height:44px;font-size:15px;max-width:40ch}
+[data-z=alerta] #m{background:#fff;color:#8f0a1d;border-radius:12px;padding:10px 14px;font-weight:600}
+canvas{display:block;width:100%}
+#e{height:clamp(44px,8vh,76px)}#g{height:clamp(64px,11vh,112px)}
+figure{margin:0;width:100%}
+figcaption{font-size:13px;text-align:left}
+button{font:inherit;font-weight:700;min-height:46px;padding:0 18px;border:2px solid #fff;border-radius:24px;background:none;color:#fff;cursor:pointer}
+small{font-size:13px;max-width:52ch}
+#b{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button:disabled{opacity:.5}[hidden]{display:none!important}
+#sv:not(:disabled){background:#fff;color:var(--bg)}
+dialog{width:min(100% - 24px,520px);max-height:86dvh;border:0;border-radius:20px;padding:20px;background:light-dark(#fff,#241019);color:light-dark(#2b0d20,#fff)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin:0 0 8px;font-size:24px}
+dialog button{border-color:currentColor;color:inherit}
+dialog :focus-visible{outline-color:currentColor}
+#l{list-style:none;margin:12px 0;padding:0}
+#l li{display:flex;align-items:center;gap:14px;padding:8px 0;border-top:1px solid light-dark(#e6dbe1,#4a2a3a)}
+#l b{font-size:32px;line-height:1;width:2.1em;font-variant-numeric:tabular-nums}
+#l div{flex:1;font-size:15px}#l button{padding:0 12px;font-size:14px;min-height:44px}
+#f{display:flex;gap:8px;justify-content:space-between}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app">
+<header><h1>Contador de batimentos</h1><p>Sinta o pulso e toque na tela a cada batida.</p></header>
+<div id="h"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 93C20 70 4 53 4 32 4 17 15 7 28 7c9 0 17 5 22 13C55 12 63 7 72 7c13 0 24 10 24 25 0 21-16 38-46 61Z"/></svg>
+<div id="r"><div id="n">--</div><span>BPM</span></div></div>
+<div><p id="zn" role="status">Toque para começar</p><p id="c" role="status">Fique em repouso para medir</p></div>
+<p id="m" aria-live="polite"></p>
+<figure><canvas id="e" aria-hidden="true"></canvas><figcaption>Ritmo dos seus toques (ilustração, não é um eletrocardiograma)</figcaption></figure>
+<figure><canvas id="g" role="img" aria-label="Gráfico do BPM a cada toque"></canvas><figcaption>BPM a cada toque</figcaption></figure>
+<div id="b"><button id="z" type="button">Zerar</button><button id="sv" type="button" disabled>Salvar</button><button id="hi" type="button">Histórico</button><button id="in" type="button" hidden>Instalar</button></div>
+<small>Faixas para adultos em repouso. Dor no peito, falta de ar ou desmaio: ligue 192 (SAMU), com qualquer BPM.</small>
+</main>
+<dialog id="d" aria-labelledby="dt"><h2 id="dt">Histórico</h2><p id="av"></p><ul id="l"></ul>
+<div id="f"><button id="cl" type="button">Apagar tudo</button><button id="x" type="button">Fechar</button></div>
+<p id="ios" hidden style="margin-top:14px;font-size:14px">Para instalar no iPhone: no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.</p></dialog>
+<script>
+{
+const $=i=>document.getElementById(i),root=document.documentElement,z=$('z');
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+const MIN=6; // batidas antes de classificar
+const Z={
+  baixo:['alerta','Atenção: muito baixo','Pode ser normal em atletas ou durante o sono. Meça de novo; se continuar assim, procure um médico.'],
+  calmo:['calmo','Calmo','Ritmo baixo, comum em pessoas relaxadas ou bem treinadas.'],
+  ok:['ok','Tudo ok','Dentro da faixa comum para adultos em repouso.'],
+  rapido:['rapido','Acelerado','Acima do comum em repouso. Exercício, café, calor ou ansiedade podem causar isso.'],
+  alto:['alerta','Atenção: muito acelerado','Se você não se exercitou, descanse 5 minutos e meça de novo. Se continuar assim, procure atendimento.']
+};
+const zone=b=>b<50?'baixo':b<60?'calmo':b<=100?'ok':b<=120?'rapido':'alto';
+let taps=[],beats=[],hist=[],total=0,raf=0,cur=null;
+
+const text=(id,s)=>{if($(id).textContent!==s)$(id).textContent=s};
+const show=(zn,m,c,name)=>{text('zn',zn);text('m',m);text('c',c);if(name)root.dataset.z=name;else delete root.dataset.z};
+const reset=()=>{taps=[];beats=[];hist=[];total=0;cur=null;$('sv').disabled=true;text('n','--');show('Toque para começar','','Fique em repouso para medir');drawE();drawG()};
+
+const prep=c=>{
+  const d=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;
+  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
+  const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);return[x,w,h];
+};
+const bump=(t,c,s)=>Math.exp(-((t-c)**2)/(2*s*s));
+const wave=t=>t<0||t>.6?0:-.15*bump(t,.02,.012)+bump(t,.06,.014)-.28*bump(t,.1,.014)+.24*bump(t,.3,.045);
+
+function drawE(){
+  const[x,w,h]=prep($('e')),now=performance.now(),span=5000,base=h*.72,amp=h*.62;
+  beats=beats.filter(b=>now-b<span+700);
+  x.strokeStyle='#fff';x.lineWidth=2.5;x.lineJoin='round';x.beginPath();
+  const end=w-8;let y=base;
+  for(let i=0;i<=end;i++){
+    const t=now-(end-i)/end*span;let v=0;
+    for(const b of beats)v+=wave((t-b)/1000);
+    y=base-v*amp;i?x.lineTo(i,y):x.moveTo(i,y);
+  }
+  x.stroke();x.fillStyle='#fff';x.beginPath();x.arc(end,y,5,0,7);x.fill();
+}
+function drawG(){
+  const[x,w,h]=prep($('g')),L=34,R=w-10;
+  const lo=Math.min(40,...hist)-5,hi=Math.max(130,...hist)+5,Y=b=>h-6-(b-lo)/(hi-lo)*(h-12);
+  // faixa comum em repouso: 60 a 100
+  x.fillStyle='rgba(255,255,255,.18)';x.fillRect(L,Y(100),R-L,Y(60)-Y(100));
+  x.fillStyle='#fff';x.font='13px system-ui,sans-serif';x.textBaseline='middle';
+  for(const b of[60,100])x.fillText(b,0,Y(b));
+  if(!hist.length)return;
+  const X=i=>L+8+i/Math.max(hist.length-1,12)*(R-L-8);
+  x.strokeStyle='#fff';x.lineWidth=3;x.lineJoin='round';x.beginPath();
+  hist.forEach((b,i)=>i?x.lineTo(X(i),Y(b)):x.moveTo(X(i),Y(b)));x.stroke();
+  const k=hist.length-1;x.beginPath();x.arc(X(k),Y(hist[k]),6,0,7);x.fill();
+}
+const loop=()=>{drawE();raf=beats.length&&!still.matches?requestAnimationFrame(loop):0};
+
+const tap=()=>{
+  const t=performance.now(),last=taps[taps.length-1];
+  if(last!==undefined&&t-last<250)return; // toque duplo acidental
+  if(last!==undefined&&t-last>3000)reset(); // pausa longa: nova medição
+  taps.push(t);beats.push(t);total++;
+  if(taps.length>13)taps.shift();
+  if($('h').animate&&!still.matches)
+    $('h').animate([{transform:'scale(1)'},{transform:'scale(1.09)'},{transform:'scale(1)'}],{duration:240,easing:'ease-out'});
+  if(!raf)loop();
+  if(taps.length<2){show('Medindo...','','Continue tocando a cada batida');return}
+  // a mediana define o ritmo; intervalos longe dela (toque perdido) saem da média
+  const d=taps.slice(1).map((v,i)=>v-taps[i]),o=[...d].sort((a,b)=>a-b),m=o[o.length>>1];
+  const ok=d.filter(v=>Math.abs(v-m)<=m*.35),bpm=Math.round(60000/(ok.reduce((a,b)=>a+b,0)/ok.length));
+  text('n',String(bpm));hist.push(bpm);if(hist.length>40)hist.shift();drawG();
+  if(total<MIN){show('Medindo...','',`${total} de ${MIN} batidas`);return}
+  cur=bpm;$('sv').disabled=false;
+  const[name,label,msg]=Z[zone(bpm)];
+  show(label,msg,`${total} batidas medidas`,name);
+};
+$('app').addEventListener('pointerdown',e=>{if(!e.target.closest('button')&&e.button===0)tap()});
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!$('d').open&&!e.target.closest?.('button')){e.preventDefault();tap()}});
+z.addEventListener('click',reset);
+
+// histórico: fica só neste aparelho
+const KEY='batimentos.v1';
+let log=[];
+try{const v=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(v))log=v.filter(i=>Number.isFinite(i?.b)&&Number.isFinite(i?.t))}catch{}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(log));return true}catch{return false}};
+const fmt=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const el=(t,s)=>{const e=document.createElement(t);e.textContent=s;return e};
+const list=()=>{
+  $('l').replaceChildren(...[...log].reverse().map(i=>{
+    const li=el('li',''),del=el('button','Apagar');del.type='button';
+    del.setAttribute('aria-label',`Apagar medição de ${i.b} BPM, ${fmt.format(i.t)}`);
+    del.onclick=()=>{log=log.filter(k=>k!==i);store();list()};
+    li.append(el('b',i.b),el('div',`${Z[zone(i.b)][1]}, ${fmt.format(i.t)}`),del);return li}));
+  $('av').textContent=log.length?`Média de ${Math.round(log.reduce((a,i)=>a+i.b,0)/log.length)} BPM em ${log.length} ${log.length>1?'medições':'medição'}. Os dados ficam só neste aparelho.`:'Nenhuma medição salva. Meça pelo menos 6 batidas e toque em Salvar.';
+  $('cl').hidden=!log.length;$('cl').textContent='Apagar tudo';
+};
+$('sv').addEventListener('click',()=>{
+  if(cur===null)return;
+  const i={b:cur,t:Date.now()};log.push(i);
+  if(store()){text('c',`${cur} BPM salvo no histórico`);$('sv').disabled=true;cur=null}
+  else{log.pop();text('c','Não foi possível salvar neste navegador')}
+});
+$('hi').addEventListener('click',()=>{list();$('d').showModal()});
+$('x').addEventListener('click',()=>$('d').close());
+$('cl').addEventListener('click',()=>{
+  if($('cl').textContent==='Apagar tudo'){$('cl').textContent='Confirmar: apagar tudo';return}
+  log=[];store();list()});
+
+// instalação e uso sem internet
+let ask=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('in').hidden=false});
+addEventListener('appinstalled',()=>{$('in').hidden=true});
+$('in').addEventListener('click',()=>{ask?.prompt();ask=null;$('in').hidden=true});
+$('ios').hidden=!/iPhone|iPad/.test(navigator.userAgent)||navigator.standalone===true;
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const bar=()=>{document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).backgroundColor};
+document.body.addEventListener('transitionend',e=>{if(e.target===document.body)bar()});bar();
+const ro=new ResizeObserver(()=>{drawE();drawG()});ro.observe($('app'));
+}
+</script>
+</body>
+</html>
